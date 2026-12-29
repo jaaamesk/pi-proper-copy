@@ -32,10 +32,7 @@ Joining is done carefully:
 - structural lines (headings, list items, block quotes, code fences, tables,
   horizontal rules) always keep their break,
 - the 1-2 column layout gutter is stripped when the selection starts at
-  column 0,
-- the renderer's code-block indent (the extra spaces Pi adds to every code
-  line, on top of the block padding) is removed per fenced block, preserving
-  the code's own indentation; lines inside fences are never joined.
+  column 0.
 
 ## Install
 

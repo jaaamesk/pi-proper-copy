@@ -15,55 +15,6 @@ const TOKEN_BREAK = /[:/._?&=#%+~-]$/;
 
 const TOKEN_CHAR = /^[\w/._?&=#%+~-]/;
 
-const FENCE = /^\s*(?:```|~~~)/;
-
-function indentOf(line: string): number {
-	return line.length - line.trimStart().length;
-}
-
-/**
- * Pi's Markdown renderer prefixes every code line with `codeBlockIndent`
- * (default two spaces) on top of the block padding that fence lines carry,
- * so copied code keeps stray leading spaces. Measure the extra indent per
- * block from the least-indented interior line (a source line at column 0
- * sits exactly at padding + codeBlockIndent) and remove only that,
- * preserving the code's own indentation. Blocks where every line is
- * source-indented measure an extra above 2 and are left alone.
- */
-function stripCodeBlockIndent(lines: string[]): { lines: string[]; inFence: boolean[] } {
-	const out = [...lines];
-	const inFence = lines.map(() => false);
-	let open = -1;
-	const flush = (end: number) => {
-		const fenceIndent = indentOf(lines[open] ?? "");
-		let min = Infinity;
-		for (let i = open + 1; i < end; i++) {
-			const line = lines[i] ?? "";
-			if (line.trim() !== "") min = Math.min(min, indentOf(line));
-			inFence[i] = true;
-		}
-		const extra = min - fenceIndent;
-		if (extra >= 1 && extra <= 2) {
-			for (let i = open + 1; i < end; i++) {
-				const line = out[i] ?? "";
-				if (line.trim() !== "" && indentOf(line) >= extra) out[i] = line.slice(extra);
-			}
-		}
-	};
-	for (let i = 0; i < lines.length; i++) {
-		if (FENCE.test(lines[i] ?? "")) {
-			inFence[i] = true;
-			if (open === -1) open = i;
-			else {
-				flush(i);
-				open = -1;
-			}
-		}
-	}
-	if (open !== -1) flush(lines.length);
-	return { lines: out, inFence };
-}
-
 function joinerFor(left: string, right: string): string {
 	const tail = left.trimEnd();
 	const head = right.trimStart();
@@ -106,10 +57,6 @@ export function properCopy(
 	let lines = text.split("\n").map((line) => line.trimEnd());
 	if (lines.length < 2) return lines.join("\n");
 
-	const stripped = stripCodeBlockIndent(lines);
-	lines = stripped.lines;
-	const inFence = stripped.inFence;
-
 	// The transcript is rendered with a small left gutter. When the selection
 	// starts at column 0 every non-blank line carries it, so drop the shared
 	// prefix (1-2 spaces). Deeper shared indentation is real (code) and stays.
@@ -140,7 +87,7 @@ export function properCopy(
 		const left = lines[i - 1] ?? "";
 		const right = lines[i] ?? "";
 		let joined = false;
-		if (left.trim() !== "" && right.trim() !== "" && !inFence[i - 1] && !inFence[i] && !STRUCTURAL_START.test(right)) {
+		if (left.trim() !== "" && right.trim() !== "" && !STRUCTURAL_START.test(right)) {
 			const firstWord = (right.trimStart().match(/^\S+/)?.[0] ?? "").length || 1;
 			joined = (widths[i - 1] ?? 0) + 1 + firstWord > wrapWidth;
 		}
